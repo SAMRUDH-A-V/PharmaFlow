@@ -24,11 +24,12 @@ All API routes are under `/api`. The health check is `GET /api/health`. Protecte
 | `POST /api/auth/register` | Public | Create a retailer account |
 | `POST /api/auth/login` | Public | Return a JWT and user profile |
 | `GET /api/auth/me` | Authenticated | Return the current profile |
+| `PATCH /api/auth/me` | Authenticated | Update the account's own name, pharmacy/business name, phone, or address |
 | `GET /api/medicines` | Authenticated | List wholesaler batches or browse retailer catalog; response includes `isExpired` and unavailable batches |
 | `GET /api/medicines/:id` | Authenticated | Read a medicine batch permitted for the user's role |
 | `POST`, `PATCH /:id`, `DELETE /:id` on `/api/medicines` | Wholesaler | Create, update, and archive medicine batches |
 | `GET`, `POST /api/suppliers`; `PATCH`, `DELETE /api/suppliers/:id` | Wholesaler | Manage suppliers |
-| `GET /api/retailers` | Wholesaler | List retailer accounts that have ordered from this wholesaler, with order totals |
+| `GET /api/retailers` | Wholesaler | List linked retailer accounts and retailers that have ordered from this wholesaler, with order totals |
 | `GET`, `POST /api/purchases` | Wholesaler | Record a purchase and add received stock |
 | `GET`, `POST /api/sales` | Wholesaler | List sales or create a stock-deducting invoice |
 | `GET /api/orders`, `GET /api/orders/:id` | Order owner | List/read orders |
@@ -39,6 +40,8 @@ All API routes are under `/api`. The health check is `GET /api/health`. Protecte
 
 Purchase items accept `{ medicineId, batchNumber, qty, unitCost, expiryDate }`. Sales and orders accept `{ items: [{ medicineId, qty }] }`; sales may also pass `customerName`, `retailerId`, `invoiceNo`, and a discount percentage. Order status updates accept `{ status }`.
 
-The assistant uses the server-only `GEMINI_API_KEY` and `GEMINI_MODEL` settings (`gemini-4-hydrogen` by default). Gemini receives the authenticated role and a bounded live MongoDB context. If Gemini is not configured, the existing OpenAI option can be used; if Gemini is unavailable, the endpoint responds with its MongoDB-backed fallback. Never put provider keys in the React environment.
+The assistant uses the server-only `GEMINI_API_KEY` and `GEMINI_MODEL` settings (`gemini-4-hydrogen` by default). Gemini receives the authenticated role and a bounded live MongoDB context; wholesaler context includes top-selling medicine names, units, net revenue, and itemized recent sales/orders. If Gemini is not configured, the existing OpenAI option can be used; if Gemini is unavailable, the endpoint responds with its MongoDB-backed fallback. Never put provider keys in the React environment.
 
 The React app uses `http://localhost:5000/api` by default. To use another API origin, set `REACT_APP_API_URL` in the frontend environment before starting/building the React app. Authenticated requests attach the saved JWT; retailer carts remain local drafts, while inventory, purchase, sale, report, supplier, retailer-directory, and order records are loaded from the API.
+
+When the seeded `wholesaler@pharmaflow.demo` account exists, public retailer registrations are linked to that demo wholesaler and appear in its retailer directory immediately. This demo association is not a general wholesaler invitation or production tenant-assignment flow.

@@ -10,7 +10,10 @@ function normalizeUser(user) {
     id: user.id || user._id,
     name: user.name || '',
     email: user.email || '',
-    role: user.role
+    role: user.role,
+    businessName: user.businessName || '',
+    phone: user.phone || '',
+    address: user.address || ''
   };
 }
 
@@ -78,6 +81,17 @@ export function RoleProvider({ children }) {
     localStorage.setItem('pharmaflow_user', JSON.stringify(currentUser));
   };
 
+  const updateUser = apiUser => {
+    const currentUser = normalizeUser(apiUser);
+    if (!currentUser || !currentUser.id || !user || currentUser.id !== user.id) {
+      throw new Error('The server returned a profile for a different account.');
+    }
+    setUser(currentUser);
+    localStorage.setItem('pharmaflow_role', currentUser.role);
+    localStorage.setItem('pharmaflow_user', JSON.stringify(currentUser));
+    return currentUser;
+  };
+
   const logout = () => {
     const chatStorageKey = getAIChatStorageKey(user);
     clearAIChatStorage(chatStorageKey);
@@ -90,7 +104,7 @@ export function RoleProvider({ children }) {
   };
 
   return (
-    <RoleContext.Provider value={{ role, user, token, isAuthLoading, login, logout }}>
+    <RoleContext.Provider value={{ role, user, token, isAuthLoading, login, updateUser, logout }}>
       {children}
     </RoleContext.Provider>
   );

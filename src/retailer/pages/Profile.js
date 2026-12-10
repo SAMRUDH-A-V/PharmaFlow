@@ -1,41 +1,65 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Row, Col, Form, Button } from 'react-bootstrap';
-
-const DEFAULT_RETAILER_PROFILE = {
-  name: 'Retail Pharmacy User',
-  email: 'retailer@gmail.com',
-  phone: '+91 98000 12345',
-  shop: 'City Care Pharmacy',
-  city: 'Chennai',
-  gst: '33AAAAA0000A1Z5'
-};
+import { useRole } from '../../contexts/RoleContext';
+import { apiRequest } from '../../services/api';
 
 function Profile() {
-  const [profile, setProfile] = useState(() => {
-    try {
-      const saved = localStorage.getItem('pharmaflow_retailer_profile');
-      return saved ? JSON.parse(saved) : DEFAULT_RETAILER_PROFILE;
-    } catch {
-      return DEFAULT_RETAILER_PROFILE;
-    }
-  });
-
+  const { user, token, updateUser } = useRole();
+  const [profile, setProfile] = useState(() => ({
+    name: user ? user.name : '',
+    email: user ? user.email : '',
+    businessName: user ? user.businessName : '',
+    phone: user ? user.phone : '',
+    address: user ? user.address : ''
+  }));
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSave = () => {
-    try {
-      localStorage.setItem('pharmaflow_retailer_profile', JSON.stringify(profile));
-    } catch (e) {
-      console.error(e);
+  useEffect(() => {
+    setProfile({
+      name: user ? user.name : '',
+      email: user ? user.email : '',
+      businessName: user ? user.businessName : '',
+      phone: user ? user.phone : '',
+      address: user ? user.address : ''
+    });
+  }, [user]);
+
+  const handleSave = async () => {
+    if (!profile.name.trim() || !profile.businessName.trim()) {
+      setError('Your name and pharmacy/business name are required.');
+      return;
     }
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+
+    setSaving(true);
+    setError('');
+    setSaved(false);
+    try {
+      const result = await apiRequest('auth/me', {
+        method: 'PATCH',
+        token,
+        body: {
+          name: profile.name.trim(),
+          businessName: profile.businessName.trim(),
+          phone: profile.phone.trim(),
+          address: profile.address.trim()
+        }
+      });
+      updateUser(result.user);
+      setSaved(true);
+      window.setTimeout(() => setSaved(false), 2500);
+    } catch (saveError) {
+      setError(saveError.message || 'Could not save your profile.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <div>
       <div className="pf-page-title">Retailer Profile</div>
-      <div className="pf-page-sub">Manage your registered pharmacy details, billing address, and contact information.</div>
+      <div className="pf-page-sub">Update the pharmacy details wholesalers see on your orders.</div>
 
       <Row className="g-3 mt-1">
         <Col xs={12} lg={8}>
@@ -45,81 +69,77 @@ function Profile() {
                 R
               </div>
               <div>
-                <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#0d3b66' }}>{profile.shop}</div>
+                <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#0d3b66' }}>{profile.businessName || 'Your Pharmacy'}</div>
                 <div style={{ color: '#777', fontSize: '0.85rem' }}>{profile.name} · {profile.email}</div>
                 <span className="badge-instock" style={{ marginTop: 4, display: 'inline-block' }}>
-                  Verified Retailer Account
+                  Retailer Account
                 </span>
               </div>
             </div>
 
-            <div className="pf-card-title">Edit Store & Contact Details</div>
+            {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
+            {saved && (
+              <div className="alert alert-success py-2" role="status">
+                Pharmacy profile saved to your account.
+              </div>
+            )}
+
+            <div className="pf-card-title">Account & Pharmacy Details</div>
             <Row>
               <Col xs={12} sm={6}>
                 <Form.Group className="mb-3">
-                  <Form.Label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#555' }}>Pharmacist / Owner Name</Form.Label>
+                  <Form.Label>Your name</Form.Label>
                   <Form.Control
                     value={profile.name}
-                    onChange={e => setProfile(p => ({ ...p, name: e.target.value }))}
+                    onChange={event => setProfile(current => ({ ...current, name: event.target.value }))}
+                    autoComplete="name"
+                    required
                   />
                 </Form.Group>
               </Col>
               <Col xs={12} sm={6}>
                 <Form.Group className="mb-3">
-                  <Form.Label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#555' }}>Email Address</Form.Label>
+                  <Form.Label>Email address</Form.Label>
+                  <Form.Control type="email" value={profile.email} readOnly />
+                </Form.Group>
+              </Col>
+              <Col xs={12} sm={6}>
+                <Form.Group className="mb-3">
+                  <Form.Label>Pharmacy / Display Name</Form.Label>
                   <Form.Control
-                    type="email"
-                    value={profile.email}
-                    onChange={e => setProfile(p => ({ ...p, email: e.target.value }))}
+                    value={profile.businessName}
+                    onChange={event => setProfile(current => ({ ...current, businessName: event.target.value }))}
+                    autoComplete="organization"
+                    required
                   />
                 </Form.Group>
               </Col>
               <Col xs={12} sm={6}>
                 <Form.Group className="mb-3">
-                  <Form.Label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#555' }}>Phone Number</Form.Label>
+                  <Form.Label>Phone number</Form.Label>
                   <Form.Control
                     value={profile.phone}
-                    onChange={e => setProfile(p => ({ ...p, phone: e.target.value }))}
+                    onChange={event => setProfile(current => ({ ...current, phone: event.target.value }))}
+                    autoComplete="tel"
                   />
                 </Form.Group>
               </Col>
-              <Col xs={12} sm={6}>
+              <Col xs={12}>
                 <Form.Group className="mb-3">
-                  <Form.Label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#555' }}>Pharmacy Store Name</Form.Label>
+                  <Form.Label>Business address</Form.Label>
                   <Form.Control
-                    value={profile.shop}
-                    onChange={e => setProfile(p => ({ ...p, shop: e.target.value }))}
-                  />
-                </Form.Group>
-              </Col>
-              <Col xs={12} sm={6}>
-                <Form.Group className="mb-3">
-                  <Form.Label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#555' }}>City / Location</Form.Label>
-                  <Form.Control
-                    value={profile.city}
-                    onChange={e => setProfile(p => ({ ...p, city: e.target.value }))}
-                  />
-                </Form.Group>
-              </Col>
-              <Col xs={12} sm={6}>
-                <Form.Group className="mb-3">
-                  <Form.Label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#555' }}>Drug License / GSTIN</Form.Label>
-                  <Form.Control
-                    value={profile.gst}
-                    onChange={e => setProfile(p => ({ ...p, gst: e.target.value }))}
+                    as="textarea"
+                    rows={2}
+                    value={profile.address}
+                    onChange={event => setProfile(current => ({ ...current, address: event.target.value }))}
+                    autoComplete="street-address"
                   />
                 </Form.Group>
               </Col>
             </Row>
 
-            {saved && (
-              <div className="alert alert-success py-2" style={{ fontSize: '0.88rem' }}>
-                ✓ Profile changes updated and saved to session!
-              </div>
-            )}
-
-            <Button className="btn-pf-primary" onClick={handleSave}>
-              Save Profile Changes
+            <Button className="btn-pf-primary" onClick={handleSave} disabled={saving}>
+              {saving ? 'Saving…' : 'Save Profile Changes'}
             </Button>
           </div>
         </Col>
@@ -128,21 +148,17 @@ function Profile() {
           <div className="pf-card">
             <div className="pf-card-title">Account Summary</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: '0.88rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#777' }}>Total Orders Placed:</span>
-                <strong>3 Orders</strong>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                <span style={{ color: '#777' }}>Account type</span>
+                <strong>Retailer</strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#777' }}>Lifetime Spend:</span>
-                <strong style={{ color: '#1976d2' }}>₹335</strong>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                <span style={{ color: '#777' }}>Email</span>
+                <strong className="text-break text-end">{profile.email}</strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#777' }}>Credit Limit:</span>
-                <strong style={{ color: '#2e7d32' }}>₹50,000 (Available)</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#777' }}>Membership:</span>
-                <span className="badge-instock">Verified Tier 1</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                <span style={{ color: '#777' }}>Pharmacy</span>
+                <strong className="text-end">{profile.businessName || 'Not set'}</strong>
               </div>
             </div>
           </div>

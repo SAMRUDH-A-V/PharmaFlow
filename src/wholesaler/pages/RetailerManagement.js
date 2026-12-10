@@ -39,12 +39,12 @@ function RetailerManagement() {
     <div>
       <div style={{ marginBottom: 16 }}>
         <div className="pf-page-title">Retailer Management</div>
-        <div className="pf-page-sub">Retailer accounts that have placed orders with your wholesale business.</div>
+        <div className="pf-page-sub">Retailer accounts linked to your demo business and customers who have ordered from you.</div>
       </div>
 
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
       <div className="alert alert-info" role="status">
-        Retailers register their own accounts. A retailer appears here after placing an order with you.
+        New retailer registrations appear here when the demo wholesaler is configured. Other retailers appear after placing their first order with you.
       </div>
 
       <Row className="g-3 mb-4">

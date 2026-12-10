@@ -17,8 +17,8 @@ function authResponse(user, statusCode, res) {
 
 const register = asyncHandler(async (req, res) => {
   const { name, email, password, businessName, phone, address } = req.body;
-  if (!name || !email || !password) {
-    throw new AppError('Name, email, and password are required.', 400);
+  if (!name || !email || !password || !String(businessName || '').trim()) {
+    throw new AppError('Name, email, password, and pharmacy/business name are required.', 400);
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new AppError('Enter a valid email address.', 400);
@@ -35,11 +35,16 @@ const register = asyncHandler(async (req, res) => {
     throw new AppError('An account with this email already exists.', 409);
   }
 
+  const demoWholesaler = await User.findOne({
+    email: 'wholesaler@pharmaflow.demo',
+    role: 'wholesaler'
+  }).select('_id');
   const user = await User.create({
     name,
     email,
     passwordHash: await bcrypt.hash(password, 12),
     role: 'retailer',
+    wholesalerId: demoWholesaler ? demoWholesaler._id : null,
     businessName,
     phone,
     address
@@ -64,4 +69,27 @@ const me = asyncHandler(async (req, res) => {
   res.json({ user: req.user.toJSON() });
 });
 
-module.exports = { register, login, me };
+const updateMe = asyncHandler(async (req, res) => {
+  const allowedFields = ['name', 'businessName', 'phone', 'address'];
+  const updates = {};
+  for (const field of allowedFields) {
+    if (req.body[field] === undefined) continue;
+    if (typeof req.body[field] !== 'string') {
+      throw new AppError(`${field} must be a string.`, 400);
+    }
+    const value = req.body[field].trim();
+    if (!value && ['name', 'businessName'].includes(field)) {
+      throw new AppError(`${field} cannot be empty.`, 400);
+    }
+    updates[field] = value;
+  }
+  if (Object.keys(updates).length === 0) {
+    throw new AppError('Provide at least one profile field to update.', 400);
+  }
+
+  Object.assign(req.user, updates);
+  await req.user.save();
+  res.json({ user: req.user.toJSON() });
+});
+
+module.exports = { register, login, me, updateMe };
