@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { apiRequest } from '../services/api';
+import { clearAIChatStorage, getAIChatStorageKey } from '../services/aiChatStorage';
 
 const RoleContext = createContext();
 
@@ -78,6 +79,8 @@ export function RoleProvider({ children }) {
   };
 
   const logout = () => {
+    const chatStorageKey = getAIChatStorageKey(user);
+    clearAIChatStorage(chatStorageKey);
     setToken(null);
     setUser(null);
     setIsAuthLoading(false);

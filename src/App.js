@@ -17,6 +17,7 @@ import Suppliers from './wholesaler/pages/Suppliers';
 import RetailerManagement from './wholesaler/pages/RetailerManagement';
 import Reports from './wholesaler/pages/Reports';
 import Settings from './wholesaler/pages/Settings';
+import WholesalerOrders from './wholesaler/pages/WholesalerOrders';
 import AIChatBot from './wholesaler/pages/AIChatBot';
 
 // Retailer pages
@@ -63,6 +64,7 @@ function AppRoutes() {
               <Route path="sales" element={<Sales />} />
               <Route path="suppliers" element={<Suppliers />} />
               <Route path="retailers" element={<RetailerManagement />} />
+              <Route path="orders" element={<WholesalerOrders />} />
               <Route path="reports" element={<Reports />} />
               <Route path="ai-assistant" element={<AIChatBot />} />
               <Route path="settings" element={<Settings />} />

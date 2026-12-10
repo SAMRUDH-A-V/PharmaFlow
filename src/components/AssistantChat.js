@@ -3,10 +3,49 @@ import { Alert, Badge, Button, Card, Form, Spinner } from 'react-bootstrap';
 import { Bot, Send, Sparkles, User } from 'lucide-react';
 import { useRole } from '../contexts/RoleContext';
 import { apiRequest } from '../services/api';
+import { clearAIChatStorage, getAIChatStorageKey } from '../services/aiChatStorage';
+
+function loadMessages(storageKey, welcome) {
+  const welcomeMessage = [{ role: 'assistant', content: welcome }];
+  if (!storageKey) return welcomeMessage;
+
+  try {
+    const savedMessages = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+    if (
+      Array.isArray(savedMessages) &&
+      savedMessages.length > 0 &&
+      savedMessages.every(item =>
+        item &&
+        ['user', 'assistant'].includes(item.role) &&
+        typeof item.content === 'string'
+      )
+    ) {
+      return savedMessages;
+    }
+  } catch (error) {
+    console.warn('Unable to restore the saved PharmaFlow assistant chat.', error);
+  }
+  return welcomeMessage;
+}
 
 function AssistantChat({ title, description, welcome, prompts }) {
+  const { user } = useRole();
+  const storageKey = getAIChatStorageKey(user);
+  return (
+    <AssistantChatSession
+      key={storageKey || 'pharmaflow-ai-chat-anonymous'}
+      storageKey={storageKey}
+      title={title}
+      description={description}
+      welcome={welcome}
+      prompts={prompts}
+    />
+  );
+}
+
+function AssistantChatSession({ storageKey, title, description, welcome, prompts }) {
   const { token } = useRole();
-  const [messages, setMessages] = useState(() => [{ role: 'assistant', content: welcome }]);
+  const [messages, setMessages] = useState(() => loadMessages(storageKey, welcome));
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -14,8 +53,33 @@ function AssistantChat({ title, description, welcome, prompts }) {
   const endOfMessagesRef = useRef(null);
 
   useEffect(() => {
+    if (!storageKey) return;
+    const isWelcomeOnly = messages.length === 1 &&
+      messages[0].role === 'assistant' &&
+      messages[0].content === welcome;
+
+    try {
+      if (isWelcomeOnly) {
+        sessionStorage.removeItem(storageKey);
+      } else {
+        sessionStorage.setItem(storageKey, JSON.stringify(messages));
+      }
+    } catch (storageError) {
+      console.warn('Unable to save the PharmaFlow assistant chat for this session.', storageError);
+    }
+  }, [messages, storageKey, welcome]);
+
+  useEffect(() => {
     endOfMessagesRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
+
+  const clearChat = () => {
+    clearAIChatStorage(storageKey);
+    setMessages([{ role: 'assistant', content: welcome }]);
+    setInput('');
+    setError('');
+    setSource('');
+  };
 
   const sendMessage = async value => {
     const message = value.trim();
@@ -71,11 +135,16 @@ function AssistantChat({ title, description, welcome, prompts }) {
               <small className="text-muted">Live account context when connected</small>
             </div>
           </div>
-          {source && (
-            <Badge bg={source === 'mongodb' ? 'success' : 'primary'}>
-              {source === 'mongodb' ? 'Live data' : `${source} AI`}
-            </Badge>
-          )}
+          <div className="d-flex align-items-center gap-2">
+            {source && (
+              <Badge bg={source === 'mongodb' ? 'success' : 'primary'}>
+                {source === 'mongodb' ? 'Live data' : `${source} AI`}
+              </Badge>
+            )}
+            <Button type="button" variant="outline-secondary" size="sm" disabled={loading} onClick={clearChat}>
+              Clear Chat
+            </Button>
+          </div>
         </Card.Header>
 
         <Card.Body className="d-flex flex-column p-3 p-md-4">
