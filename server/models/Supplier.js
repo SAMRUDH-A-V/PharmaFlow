@@ -10,7 +10,7 @@ const supplierSchema = new mongoose.Schema(
     city: { type: String, trim: true, maxlength: 120, default: '' },
     address: { type: String, trim: true, maxlength: 500, default: '' },
     isActive: { type: Boolean, default: true }
-  },
+  },ī
   { timestamps: true }
 );
 

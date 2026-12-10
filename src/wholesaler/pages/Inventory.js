@@ -117,6 +117,7 @@ function Inventory() {
     }
     const body = {
       ...form,
+      supplierId: form.supplierId || null,
       stockQty: Number(form.stockQty) || 0,
       unitPrice: Number(form.unitPrice),
       mrp: Number(form.mrp),
