@@ -5,6 +5,7 @@ const cors = require('cors');
 const mongoose = require('mongoose');
 const connectDB = require('./config/db');
 const AppError = require('./utils/AppError');
+const asyncHandler = require('./utils/asyncHandler');
 const authRoutes = require('./routes/authRoutes');
 const medicineRoutes = require('./routes/medicineRoutes');
 const supplierRoutes = require('./routes/supplierRoutes');
@@ -42,6 +43,12 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
+app.use(asyncHandler(async (req, _res, next) => {
+  if (req.method === 'OPTIONS') return next();
+  validateJwtSecret();
+  await connectDB();
+  return next();
+}));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 app.use((req, _res, next) => {
@@ -77,9 +84,9 @@ function validateJwtSecret() {
 async function startServer() {
   validateJwtSecret();
   await connectDB();
-  const port = process.env.PORT || 5000;
-  const httpServer = app.listen(port, () => {
-    console.log(`PharmaFlow API listening on port ${port}`);
+  const PORT = process.env.PORT || 5000;
+  const httpServer = app.listen(PORT, () => {
+    console.log(`PharmaFlow API listening on port ${PORT}`);
   });
 
   const shutdown = async () => {
@@ -97,4 +104,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, startServer, validateJwtSecret };
+module.exports = app;

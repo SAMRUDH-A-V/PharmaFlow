@@ -46,6 +46,8 @@ The assistant uses the server-only `GEMINI_API_KEY` and `GEMINI_MODEL` settings 
 
 The root `vercel.json` installs both app dependencies, serves the React build, and routes `/api/*` to the serverless handler in `server/api.js`. Configure `MONGO_URI`, `JWT_SECRET`, and any AI provider key as Vercel environment variables; set `CLIENT_ORIGIN` to the deployed frontend origin. The handler reuses a MongoDB connection between warm invocations. MongoDB must still support transactions for purchase, sale, and order writes.
 
+To deploy the API as a separate Vercel project, set its project root to `server`. `server/vercel.json` rewrites requests to the exported Express app in `server.js`; `server/package.json` already declares `server.js` as its entry point and requires Node.js 22 or newer. Set `MONGO_URI` and a `JWT_SECRET` of at least 32 characters in the Vercel project environment.
+
 The React app uses `http://localhost:5000/api` by default. To use another API origin, set `REACT_APP_API_URL` in the frontend environment before starting/building the React app. Authenticated requests attach the saved JWT; retailer carts remain local drafts, while inventory, purchase, sale, report, supplier, retailer-directory, and order records are loaded from the API.
 
 When the seeded `wholesaler@pharmaflow.demo` account exists, public retailer registrations are linked to that demo wholesaler and appear in its retailer directory immediately. This demo association is not a general wholesaler invitation or production tenant-assignment flow.
