@@ -21,7 +21,6 @@ function Login() {
   const [selectedRole, setSelectedRole] = useState('wholesaler');
   const [name, setName] = useState('');
   const [businessName, setBusinessName] = useState('');
-  const [selectedDemoRetailer, setSelectedDemoRetailer] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -33,19 +32,19 @@ function Login() {
 
   const fillDemoWholesaler = () => {
     setSelectedRole('wholesaler');
-    setSelectedDemoRetailer('');
     setEmail(DEMO_WHOLESALER.email);
     setPassword(DEMO_WHOLESALER.password);
     setBusinessName('');
     setError('');
   };
 
-  const fillDemoRetailer = emailValue => {
-    const retailer = DEMO_RETAILERS.find(account => account.email === emailValue);
-    setSelectedDemoRetailer(emailValue);
-    setEmail(emailValue);
-    setPassword(retailer ? retailer.password : '');
-    setBusinessName('');
+  const handlePharmacyNameChange = value => {
+    setBusinessName(value);
+    const retailer = DEMO_RETAILERS.find(account => account.name.toLowerCase() === value.trim().toLowerCase());
+    if (retailer) {
+      setEmail(retailer.email);
+      setPassword(retailer.password);
+    }
     setError('');
   };
 
@@ -140,7 +139,7 @@ function Login() {
                 <>
                   <Form.Group className="mb-3" controlId="roleSelect">
                     <Form.Label>Sign in as</Form.Label>
-                    <Form.Select value={selectedRole} onChange={e => { setSelectedRole(e.target.value); setSelectedDemoRetailer(''); }}>
+                    <Form.Select value={selectedRole} onChange={e => setSelectedRole(e.target.value)}>
                       <option value="wholesaler">Wholesaler</option>
                       <option value="retailer">Retailer</option>
                     </Form.Select>
@@ -151,25 +150,24 @@ function Login() {
                     </div>
                   ) : (
                     <>
-                      <Form.Group className="mb-3" controlId="demoRetailerSelect">
-                        <Form.Label>Demo Retailer</Form.Label>
-                        <Form.Select value={selectedDemoRetailer} onChange={e => fillDemoRetailer(e.target.value)}>
-                          <option value="">Choose an account to autofill</option>
-                          {DEMO_RETAILERS.map(retailer => (
-                            <option key={retailer.email} value={retailer.email}>{retailer.name}</option>
-                          ))}
-                        </Form.Select>
-                        <Form.Text className="text-muted">Select a demo pharmacy to fill its email and password.</Form.Text>
-                      </Form.Group>
                       <Form.Group className="mb-3" controlId="businessNameOverride">
-                        <Form.Label>Pharmacy / Display Name Override (optional)</Form.Label>
+                        <Form.Label>Pharmacy Name (Optional — edit to customize on orders)</Form.Label>
                         <Form.Control
+                          type="text"
+                          list="demo-retailers"
                           value={businessName}
-                          onChange={e => setBusinessName(e.target.value)}
+                          onChange={e => handlePharmacyNameChange(e.target.value)}
                           autoComplete="organization"
-                          placeholder="Leave blank to keep the account name"
+                          placeholder="Choose a demo pharmacy or type a name"
                         />
-                        <Form.Text className="text-muted">Saved to the retailer account and shown on future orders.</Form.Text>
+                        <datalist id="demo-retailers">
+                          {DEMO_RETAILERS.map(retailer => (
+                            <option key={retailer.email} value={retailer.name} />
+                          ))}
+                        </datalist>
+                        <Form.Text className="text-muted">
+                          Choose a demo pharmacy to autofill its email and password. Leave blank to use default name, or type any pharmacy name to show on new orders.
+                        </Form.Text>
                       </Form.Group>
                     </>
                   )}
@@ -177,7 +175,7 @@ function Login() {
               )}
               <Form.Group className="mb-3" controlId="email">
                 <Form.Label>Email address</Form.Label>
-                <Form.Control type="email" placeholder="name@example.com" value={email} onChange={e => { setEmail(e.target.value); setSelectedDemoRetailer(''); }} required autoComplete="email" />
+                <Form.Control type="email" placeholder="name@example.com" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email" />
               </Form.Group>
               <Form.Group className="mb-3" controlId="password">
                 <Form.Label>Password</Form.Label>
