@@ -1,0 +1,7 @@
+@import './theme.css';
+
+body {
+  margin: 0;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg);
+}
