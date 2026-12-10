@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const Medicine = require('../models/Medicine');
+const Purchase = require('../models/Purchase');
 const Sale = require('../models/Sale');
 const User = require('../models/User');
 const AppError = require('../utils/AppError');
@@ -38,6 +39,21 @@ const createSale = asyncHandler(async (req, res) => {
       throw new AppError('One or more medicines were not found in your inventory.', 404);
     }
 
+    const purchaseCosts = await Purchase.aggregate([
+      { $match: { wholesalerId: req.user._id, 'items.medicineId': { $in: medicines.map(medicine => medicine._id) } } },
+      { $unwind: '$items' },
+      { $match: { 'items.medicineId': { $in: medicines.map(medicine => medicine._id) } } },
+      {
+        $group: {
+          _id: '$items.medicineId',
+          qty: { $sum: '$items.qty' },
+          totalCost: { $sum: { $multiply: ['$items.qty', '$items.unitCost'] } }
+        }
+      }
+    ]).session(session);
+    const unitCostByMedicine = new Map(
+      purchaseCosts.map(row => [String(row._id), row.qty > 0 ? row.totalCost / row.qty : 0])
+    );
     const byId = new Map(medicines.map(medicine => [String(medicine._id), medicine]));
     const items = requestedItems.map(requested => {
       const medicine = byId.get(requested.medicineId);
@@ -52,6 +68,9 @@ const createSale = asyncHandler(async (req, res) => {
         name: medicine.name,
         qty: requested.qty,
         unitPrice: medicine.unitPrice,
+        unitCost: unitCostByMedicine.has(String(medicine._id))
+          ? unitCostByMedicine.get(String(medicine._id))
+          : medicine.unitPrice,
         gstRate: medicine.gstRate
       };
     });

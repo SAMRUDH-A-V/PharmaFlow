@@ -11,6 +11,7 @@ const saleItemSchema = new mongoose.Schema(
       validate: { validator: Number.isInteger, message: 'Sale quantity must be an integer.' }
     },
     unitPrice: { type: Number, required: true, min: 0 },
+    unitCost: { type: Number, min: 0 },
     gstRate: { type: Number, required: true, min: 0, max: 100 }
   },
   { _id: false }

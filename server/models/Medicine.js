@@ -8,6 +8,7 @@ const medicineSchema = new mongoose.Schema(
     genericName: { type: String, trim: true, maxlength: 160, default: '' },
     category: { type: String, required: true, trim: true, maxlength: 80 },
     batchNumber: { type: String, required: true, trim: true, maxlength: 80 },
+    barcode: { type: String, trim: true, maxlength: 120, default: '' },
     manufacturer: { type: String, trim: true, maxlength: 160, default: '' },
     stockQty: {
       type: Number,
@@ -32,6 +33,7 @@ const medicineSchema = new mongoose.Schema(
 );
 
 medicineSchema.index({ wholesalerId: 1, name: 1, batchNumber: 1 }, { unique: true });
+medicineSchema.index({ wholesalerId: 1, barcode: 1 });
 medicineSchema.index({ wholesalerId: 1, expiryDate: 1, stockQty: 1 });
 medicineSchema.index({ wholesalerId: 1, stockQty: 1, minStockLevel: 1 });
 

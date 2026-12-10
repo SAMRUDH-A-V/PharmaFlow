@@ -33,6 +33,8 @@ function Sales() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [cartItems, setCartItems] = useState([]);
+  const [codeLookup, setCodeLookup] = useState('');
+  const [lookupStatus, setLookupStatus] = useState('');
   const [selectedMedId, setSelectedMedId] = useState('');
   const [qty, setQty] = useState(1);
   const [discount, setDiscount] = useState(0);
@@ -59,6 +61,25 @@ function Sales() {
   }, []);
 
   const selectedMed = medicines.find(medicine => String(medicine.id) === String(selectedMedId));
+  const lookupMedicine = value => {
+    const code = value.trim().toLowerCase();
+    if (!code) {
+      setLookupStatus('');
+      return;
+    }
+    const matches = medicines.filter(medicine =>
+      String(medicine.barcode || '').toLowerCase() === code
+      || String(medicine.batchNumber || '').toLowerCase() === code
+    );
+    const match = matches.find(medicine => !medicine.isExpired && medicine.stock > 0) || matches[0];
+    if (!match) {
+      setSelectedMedId('');
+      setLookupStatus('No matching batch or barcode found.');
+      return;
+    }
+    setSelectedMedId(String(match.id));
+    setLookupStatus(`${match.name} · Batch ${match.batchNumber}${match.isExpired || match.stock <= 0 ? ' (unavailable)' : ' selected'}`);
+  };
   const subtotal = useMemo(() => cartItems.reduce((sum, item) => sum + item.price * item.qty, 0), [cartItems]);
   const discountAmount = subtotal * Number(discount || 0) / 100;
   const estimatedTax = cartItems.reduce((sum, item) =>
@@ -84,6 +105,8 @@ function Sales() {
       }];
     });
     setSelectedMedId('');
+    setCodeLookup('');
+    setLookupStatus('');
     setQty(1);
     setError('');
   };
@@ -193,8 +216,35 @@ function Sales() {
               <label className="form-label">Customer name</label>
               <input className="form-control" value={customerName} onChange={event => setCustomerName(event.target.value)} placeholder="Walk-in Retailer" />
             </div>
+            <div className="mb-3">
+              <label className="form-label" htmlFor="sale-code-lookup">Scan or enter barcode / batch number</label>
+              <div className="d-flex gap-2">
+                <input
+                  id="sale-code-lookup"
+                  className="form-control"
+                  value={codeLookup}
+                  onChange={event => {
+                    setCodeLookup(event.target.value);
+                    lookupMedicine(event.target.value);
+                  }}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      lookupMedicine(codeLookup);
+                    }
+                  }}
+                  placeholder="Scanner input or type a code"
+                  autoComplete="off"
+                />
+                <button type="button" className="btn-pf-outline" onClick={() => lookupMedicine(codeLookup)}>Find</button>
+              </div>
+              {lookupStatus && <div className={`small mt-1 ${lookupStatus.startsWith('No matching') ? 'text-danger' : 'text-success'}`} role="status">{lookupStatus}</div>}
+            </div>
             <div className="d-flex gap-2 mb-3">
-              <select className="form-select" value={selectedMedId} onChange={event => setSelectedMedId(event.target.value)}>
+              <select className="form-select" value={selectedMedId} onChange={event => {
+                setSelectedMedId(event.target.value);
+                setLookupStatus('');
+              }}>
                 <option value="">Choose available medicine</option>
                 {medicines.map(medicine => (
                   <option key={medicine.id} value={medicine.id} disabled={medicine.isExpired || medicine.stock <= 0}>

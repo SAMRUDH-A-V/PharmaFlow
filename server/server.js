@@ -17,11 +17,16 @@ const aiRoutes = require('./routes/aiRoutes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
-const defaultClientOrigins = 'http://localhost:3000,http://localhost:3001';
-const allowedOrigins = (process.env.CLIENT_ORIGIN || defaultClientOrigins)
+const localOrigins = ['http://localhost:3000', 'http://localhost:3001'];
+const configuredOrigins = [
+  process.env.CLIENT_ORIGIN,
+  process.env.CLIENT_ORIGINS,
+  process.env.FRONTEND_URL
+].filter(Boolean).join(',');
+const allowedOrigins = [...localOrigins, ...configuredOrigins
   .split(',')
   .map(origin => origin.trim())
-  .filter(Boolean);
+  .filter(Boolean)];
 
 const corsOptions = {
   origin(origin, callback) {
@@ -63,12 +68,16 @@ app.use('/api/ai', aiRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
-async function startServer() {
+function validateJwtSecret() {
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
     throw new Error('JWT_SECRET must be set to a secret of at least 32 characters.');
   }
+}
+
+async function startServer() {
+  validateJwtSecret();
   await connectDB();
-  const port = Number(process.env.PORT) || 5000;
+  const port = process.env.PORT || 5000;
   const httpServer = app.listen(port, () => {
     console.log(`PharmaFlow API listening on port ${port}`);
   });
@@ -88,4 +97,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, startServer };
+module.exports = { app, startServer, validateJwtSecret };

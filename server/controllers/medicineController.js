@@ -4,7 +4,7 @@ const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 
 const editableFields = [
-  'name', 'genericName', 'category', 'batchNumber', 'manufacturer',
+  'name', 'genericName', 'category', 'batchNumber', 'barcode', 'manufacturer',
   'stockQty', 'unitPrice', 'mrp', 'gstRate', 'expiryDate', 'minStockLevel', 'supplierId'
 ];
 
@@ -32,7 +32,8 @@ const listMedicines = asyncHandler(async (req, res) => {
       { name: expression },
       { genericName: expression },
       { category: expression },
-      { batchNumber: expression }
+      { batchNumber: expression },
+      { barcode: expression }
     ];
   }
 

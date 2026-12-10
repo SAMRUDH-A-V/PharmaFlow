@@ -4,6 +4,7 @@ export function medicineFromApi(medicine) {
     ...medicine,
     id: medicine._id,
     batch: medicine.batchNumber || '',
+    barcode: medicine.barcode || '',
     expiry: expiryDate && !Number.isNaN(expiryDate.getTime())
       ? expiryDate.toISOString().slice(0, 10)
       : '',

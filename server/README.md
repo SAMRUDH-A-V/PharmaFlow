@@ -7,7 +7,7 @@
 3. Seed demo data with `npm --prefix server run seed`.
 4. Start the API with `npm --prefix server run dev` (or `npm --prefix server start`).
 
-The API listens on port 5000 by default. `CLIENT_ORIGIN` accepts a comma-separated allow-list and defaults to `http://localhost:3000,http://localhost:3001`.
+The API listens on `process.env.PORT` or port 5000. `CLIENT_ORIGIN` (or `CLIENT_ORIGINS` / `FRONTEND_URL`) accepts comma-separated frontend origins; `http://localhost:3000` and `http://localhost:3001` remain allowed.
 
 Purchases, sales, and order status changes use MongoDB transactions so stock changes and records commit together. The MongoDB deployment must support transactions (Atlas or a replica set); standalone MongoDB instances are not sufficient for these operations.
 
@@ -38,9 +38,13 @@ All API routes are under `/api`. The health check is `GET /api/health`. Protecte
 | `GET /api/reports/summary` | Authenticated | Return role-specific totals; wholesalers also receive monthly sales/purchase series, stock breakdown, top medicines, and recent activity (`period=quarter` or `period=year`; default is six months) |
 | `POST /api/ai/chat` | Authenticated | Use role-scoped live context with an LLM or database-backed fallback |
 
-Purchase items accept `{ medicineId, batchNumber, qty, unitCost, expiryDate }`. Sales and orders accept `{ items: [{ medicineId, qty }] }`; sales may also pass `customerName`, `retailerId`, `invoiceNo`, and a discount percentage. Order status updates accept `{ status }`.
+Wholesaler summaries include monthly invoice revenue, purchase spend, net sales (after discounts, excluding GST), cost of goods sold, gross profit, and MRP-based top/low batch margins. Batch margin cost uses weighted recorded purchase costs when present, otherwise the saved unit price. Sale lines snapshot weighted purchase cost for realized-profit reporting; older sales fall back to saved unit price. Gross profit excludes GST and operating expenses.
 
-The assistant uses the server-only `GEMINI_API_KEY` and `GEMINI_MODEL` settings (`gemini-4-hydrogen` by default). Gemini receives the authenticated role and a bounded live MongoDB context; wholesaler context includes top-selling medicine names, units, net revenue, and itemized recent sales/orders. If Gemini is not configured, the existing OpenAI option can be used; if Gemini is unavailable, the endpoint responds with its MongoDB-backed fallback. Never put provider keys in the React environment.
+Purchase items accept `{ medicineId, batchNumber, qty, unitCost, expiryDate }`. Medicine batches may have an optional `barcode`; it can be searched alongside names and batch numbers, and each wholesaler may use the same barcode for multiple batches. Sales and orders accept `{ items: [{ medicineId, qty }] }`; sales may also pass `customerName`, `retailerId`, `invoiceNo`, and a discount percentage. Order status updates accept `{ status }`.
+
+The assistant uses the server-only `GEMINI_API_KEY` and `GEMINI_MODEL` settings (`gemini-4-hydrogen` by default). Gemini receives the authenticated role and live MongoDB context; wholesaler context includes sales profitability, purchase-cost margins, restocking batches, current-month sales, and batches expiring next month. If Gemini is not configured, the existing OpenAI option can be used; if Gemini is unavailable, the endpoint responds with its MongoDB-backed fallback. Never put provider keys in the React environment.
+
+The root `vercel.json` installs both app dependencies, serves the React build, and routes `/api/*` to the serverless handler in `server/api.js`. Configure `MONGO_URI`, `JWT_SECRET`, and any AI provider key as Vercel environment variables; set `CLIENT_ORIGIN` to the deployed frontend origin. The handler reuses a MongoDB connection between warm invocations. MongoDB must still support transactions for purchase, sale, and order writes.
 
 The React app uses `http://localhost:5000/api` by default. To use another API origin, set `REACT_APP_API_URL` in the frontend environment before starting/building the React app. Authenticated requests attach the saved JWT; retailer carts remain local drafts, while inventory, purchase, sale, report, supplier, retailer-directory, and order records are loaded from the API.
 

@@ -3,6 +3,8 @@ const Order = require('../models/Order');
 const Purchase = require('../models/Purchase');
 const Sale = require('../models/Sale');
 const asyncHandler = require('../utils/asyncHandler');
+const { saleLineAnalyticsStages } = require('../utils/saleLineAnalytics');
+const { calculateMedicineMargins, purchaseCostPipeline } = require('../utils/medicineMargins');
 
 function monthLabel(year, month) {
   return new Date(year, month - 1, 1).toLocaleString('en', { month: 'short' });
@@ -43,7 +45,8 @@ const getSummary = asyncHandler(async (req, res) => {
   }
   const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
   const [revenueRows, purchaseRows, stockRows, expiringSoonCount, expiredCount,
-    orderRows, monthlySalesRows, monthlyPurchaseRows, topMedicines, recentSales, recentPurchases] = await Promise.all([
+    orderRows, monthlySalesRows, monthlyPurchaseRows, monthlyCostRows, topMedicines,
+    saleProfitRows, medicineRows, purchaseCostRows, recentSales, recentPurchases] = await Promise.all([
     Sale.aggregate([
       { $match: { wholesalerId: owner } },
       { $group: { _id: null, revenue: { $sum: '$grandTotal' }, salesCount: { $sum: 1 } } }
@@ -103,12 +106,50 @@ const getSummary = asyncHandler(async (req, res) => {
       }
     ]),
     Sale.aggregate([
+      ...saleLineAnalyticsStages(owner, 'saleDate', firstMonth, nextMonth),
+      {
+        $group: {
+          _id: { year: { $year: '$saleDate' }, month: { $month: '$saleDate' } },
+          netSales: { $sum: '$_lineNetSales' },
+          costOfGoodsSold: { $sum: '$_lineCost' }
+        }
+      }
+    ]),
+    Sale.aggregate([
       { $match: { wholesalerId: owner } },
       { $unwind: '$items' },
       { $group: { _id: '$items.name', units: { $sum: '$items.qty' } } },
       { $sort: { units: -1 } },
       { $limit: 5 }
     ]),
+    Sale.aggregate([
+      ...saleLineAnalyticsStages(owner, 'saleDate'),
+      {
+        $group: {
+          _id: '$items.name',
+          units: { $sum: '$items.qty' },
+          netSales: { $sum: '$_lineNetSales' },
+          costOfGoodsSold: { $sum: '$_lineCost' }
+        }
+      },
+      {
+        $project: {
+          _id: 0,
+          medicineName: '$_id',
+          units: 1,
+          netSales: { $round: ['$netSales', 2] },
+          costOfGoodsSold: { $round: ['$costOfGoodsSold', 2] },
+          grossProfit: { $round: [{ $subtract: ['$netSales', '$costOfGoodsSold'] }, 2] }
+        }
+      },
+      { $sort: { grossProfit: -1, units: -1, medicineName: 1 } },
+      { $limit: 10 }
+    ]),
+    Medicine.find({ wholesalerId: owner, isActive: true })
+      .select('name batchNumber barcode stockQty unitPrice mrp')
+      .sort({ name: 1, batchNumber: 1 })
+      .lean(),
+    Purchase.aggregate(purchaseCostPipeline(owner)),
     Sale.find({ wholesalerId: owner }).sort({ saleDate: -1 }).limit(5).lean(),
     Purchase.find({ wholesalerId: owner })
       .populate('supplierId', 'name')
@@ -126,14 +167,35 @@ const getSummary = asyncHandler(async (req, res) => {
     `${row._id.year}-${row._id.month}`,
     row.purchases
   ]));
+  const costByMonth = new Map(monthlyCostRows.map(row => [
+    `${row._id.year}-${row._id.month}`,
+    row
+  ]));
   const monthlySales = [];
   const monthlyPurchases = [];
   for (let offset = 0; offset < requestedMonths; offset += 1) {
     const date = new Date(firstMonth.getFullYear(), firstMonth.getMonth() + offset, 1);
     const key = `${date.getFullYear()}-${date.getMonth() + 1}`;
-    monthlySales.push({ month: monthLabel(date.getFullYear(), date.getMonth() + 1), sales: salesByMonth.get(key) || 0 });
+    const costRow = costByMonth.get(key);
+    const netSales = costRow ? costRow.netSales : 0;
+    const costOfGoodsSold = costRow ? costRow.costOfGoodsSold : 0;
+    monthlySales.push({
+      month: monthLabel(date.getFullYear(), date.getMonth() + 1),
+      sales: salesByMonth.get(key) || 0,
+      netSales,
+      costOfGoodsSold,
+      grossProfit: netSales - costOfGoodsSold
+    });
     monthlyPurchases.push({ month: monthLabel(date.getFullYear(), date.getMonth() + 1), purchases: purchasesByMonth.get(key) || 0 });
   }
+
+  const medicineMargins = calculateMedicineMargins(medicineRows, purchaseCostRows);
+  const topMarginMedicines = [...medicineMargins]
+    .sort((a, b) => b.profitPerUnit - a.profitPerUnit || b.marginPercent - a.marginPercent)
+    .slice(0, 5);
+  const lowMarginMedicines = [...medicineMargins]
+    .sort((a, b) => a.profitPerUnit - b.profitPerUnit || a.marginPercent - b.marginPercent)
+    .slice(0, 5);
 
   const recentActivity = [
     ...recentSales.map(sale => ({
@@ -173,6 +235,9 @@ const getSummary = asyncHandler(async (req, res) => {
       ),
       monthlySales,
       monthlyPurchases,
+      topMarginMedicines,
+      lowMarginMedicines,
+      topProfitMedicines: saleProfitRows.slice(0, 5),
       topMedicines,
       recentActivity
     }

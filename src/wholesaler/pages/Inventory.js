@@ -10,6 +10,7 @@ const emptyForm = {
   genericName: '',
   category: 'Analgesic',
   batchNumber: '',
+  barcode: '',
   manufacturer: '',
   expiryDate: '',
   unitPrice: '',
@@ -57,7 +58,10 @@ function Inventory() {
   }, []);
 
   const filtered = medicines.filter(m => {
-    const matchSearch = m.name.toLowerCase().includes(search.toLowerCase()) || m.batch.toLowerCase().includes(search.toLowerCase());
+    const term = search.trim().toLowerCase();
+    const matchSearch = m.name.toLowerCase().includes(term)
+      || m.batch.toLowerCase().includes(term)
+      || m.barcode.toLowerCase().includes(term);
     const matchCat = catFilter === 'All' || m.category === catFilter;
     const matchStock = stockFilter === 'All'
       || (stockFilter === 'In Stock' && m.stock > m.minStockLevel)
@@ -79,6 +83,7 @@ function Inventory() {
       genericName: m.genericName || '',
       category: m.category,
       batchNumber: m.batchNumber,
+      barcode: m.barcode || '',
       manufacturer: m.manufacturer || '',
       expiryDate: m.expiry ? m.expiry.slice(0, 10) : '',
       unitPrice: String(m.unitPrice),
@@ -155,7 +160,7 @@ function Inventory() {
             <Search size={15} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#888' }} />
             <input
               style={{ paddingLeft: 32, border: '1px solid #e0e0e0', borderRadius: 8, padding: '8px 14px 8px 32px', width: '100%', fontSize: '0.87rem' }}
-              placeholder="Search by name or batch..."
+              placeholder="Search by name, batch, or barcode..."
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
@@ -175,7 +180,7 @@ function Inventory() {
                 <th>#</th>
                 <th>Medicine Name</th>
                 <th>Category</th>
-                <th>Batch No</th>
+                <th>Batch / Barcode</th>
                 <th>Expiry</th>
                 <th>Purchase (₹)</th>
                 <th>Selling (₹)</th>
@@ -190,7 +195,10 @@ function Inventory() {
                   <td style={{ color: '#888' }}>{i + 1}</td>
                   <td><span style={{ fontWeight: 600 }}>{m.name}</span></td>
                   <td>{m.category}</td>
-                  <td><code style={{ background: '#f4f7fb', padding: '2px 6px', borderRadius: 4 }}>{m.batch}</code></td>
+                  <td>
+                    <code style={{ background: '#f4f7fb', padding: '2px 6px', borderRadius: 4 }}>{m.batch}</code>
+                    {m.barcode && <div className="small text-muted mt-1">{m.barcode}</div>}
+                  </td>
                   <td>
                     <span style={{ color: m.isExpired ? '#c62828' : '#555' }}>{m.expiry}</span>
                     {m.isExpired && <span className="badge-expired ms-1">Expired</span>}
@@ -261,6 +269,16 @@ function Inventory() {
               </Form.Group>
             </Col>
           </Row>
+
+          <Form.Group className="mb-3">
+            <Form.Label style={{ fontSize: '0.85rem', fontWeight: 600 }}>Barcode (optional)</Form.Label>
+            <Form.Control
+              type="text"
+              placeholder="Scan or enter a barcode"
+              value={form.barcode}
+              onChange={e => setForm(f => ({ ...f, barcode: e.target.value }))}
+            />
+          </Form.Group>
 
           <Row>
             <Col sm={6}>

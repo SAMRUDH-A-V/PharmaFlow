@@ -69,6 +69,7 @@ const createPurchase = asyncHandler(async (req, res) => {
           genericName: base.genericName,
           category: base.category,
           batchNumber,
+          barcode: base.barcode,
           manufacturer: base.manufacturer,
           stockQty: qty,
           unitPrice: base.unitPrice,

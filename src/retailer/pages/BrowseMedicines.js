@@ -36,7 +36,9 @@ function BrowseMedicines() {
   const filtered = medicines.filter(m => {
     const matchSearch = m.name.toLowerCase().includes(search.toLowerCase()) ||
                         (m.genericName || '').toLowerCase().includes(search.toLowerCase()) ||
-                        (m.category || '').toLowerCase().includes(search.toLowerCase());
+                        (m.category || '').toLowerCase().includes(search.toLowerCase()) ||
+                        (m.batchNumber || '').toLowerCase().includes(search.toLowerCase()) ||
+                        (m.barcode || '').toLowerCase().includes(search.toLowerCase());
     const matchCat = cat === 'All' || m.category === cat;
     return matchSearch && matchCat;
   });
@@ -89,7 +91,7 @@ function BrowseMedicines() {
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Search by medicine name, brand, or category..."
+          placeholder="Search by medicine, category, batch, or barcode..."
           style={{ width: '100%', border: '1px solid #e0e0e0', borderRadius: 10, padding: '10px 14px 10px 40px', fontSize: '0.9rem', outline: 'none', background: '#fff' }}
         />
       </div>
