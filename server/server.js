@@ -19,12 +19,13 @@ const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 const localOrigins = ['http://localhost:3000', 'http://localhost:3001'];
+const productionOrigins = ['https://pharma-flow-eta.vercel.app'];
 const configuredOrigins = [
   process.env.CLIENT_ORIGIN,
   process.env.CLIENT_ORIGINS,
   process.env.FRONTEND_URL
 ].filter(Boolean).join(',');
-const allowedOrigins = [...localOrigins, ...configuredOrigins
+const allowedOrigins = [...localOrigins, ...productionOrigins, ...configuredOrigins
   .split(',')
   .map(origin => origin.trim())
   .filter(Boolean)];
@@ -41,8 +42,8 @@ const corsOptions = {
   optionsSuccessStatus: 204
 };
 
-app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
+app.use(cors(corsOptions));
 app.use(asyncHandler(async (req, _res, next) => {
   if (req.method === 'OPTIONS') return next();
   validateJwtSecret();
